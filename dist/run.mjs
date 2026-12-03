@@ -86446,8 +86446,8 @@ function placement(credential2) {
   if (!HEADER_NAME_PATTERN.test(name)) {
     throw new Error("A credential names a plain header.");
   }
-  if (credential2.scheme === "header" === (name === "authorization")) {
-    throw new Error("Bearer and basic credentials use authorization; a header credential does not.");
+  if (credential2.scheme !== "header" && name !== "authorization") {
+    throw new Error("Bearer and basic credentials travel in authorization.");
   }
   const use = { handle_digest, scheme: credential2.scheme, header_name: name };
   switch (credential2.scheme) {
@@ -87548,7 +87548,8 @@ var placementSchema2 = external_exports.union([
   external_exports.object({ scheme: external_exports.enum(["bearer", "basic"]), header_name: external_exports.literal("authorization") }).strict(),
   external_exports.object({
     scheme: external_exports.literal("header"),
-    header_name: external_exports.string().regex(HEADER_NAME_PATTERN).refine((name) => name !== "authorization", "A header credential is not authorization.")
+    // The service's own header, or authorization sent raw, as some services take a key.
+    header_name: external_exports.string().regex(HEADER_NAME_PATTERN)
   }).strict(),
   external_exports.object({ scheme: external_exports.literal("form"), field: external_exports.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u) }).strict(),
   external_exports.object({ scheme: external_exports.literal("query"), parameter: external_exports.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u) }).strict(),
