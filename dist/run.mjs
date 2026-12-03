@@ -85855,7 +85855,7 @@ var agentReadinessIntakeSchema = external_exports.discriminatedUnion("state", [
 import { randomBytes as randomBytes7 } from "node:crypto";
 
 // node_modules/almanac/dist/modules/custody/src/credentials.js
-import { createCipheriv, createDecipheriv, randomBytes as randomBytes5 } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac as createHmac2, randomBytes as randomBytes5, timingSafeEqual } from "node:crypto";
 
 // node_modules/almanac/dist/modules/http/src/pinned.js
 import { lookup } from "node:dns/promises";
@@ -86888,7 +86888,8 @@ var placementSchema2 = external_exports.union([
     }).strict()).min(1).max(8),
     /** The types it signs, each as EIP-712 encodes it, sorted and unique. */
     types: external_exports.array(line(1024)).min(1).max(8)
-  }).strict()
+  }).strict(),
+  external_exports.object({ scheme: external_exports.literal("verify"), algorithm: external_exports.literal("hmac-sha256") }).strict()
 ]);
 var sourceSchema = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("entered"), entered_by: line(128).regex(ACTOR_IDENTIFIER_PATTERN) }).strict(),
@@ -86934,12 +86935,12 @@ var credentialGrantSchema = external_exports.object({
     });
   }
   const { placement: placement2 } = grant;
-  const travels = placement2.scheme !== "typed-data";
-  if (travels !== grant.origins.length > 0 || travels !== grant.methods.length > 0) {
+  const sent = placement2.scheme !== "typed-data" && placement2.scheme !== "verify";
+  if (sent !== grant.origins.length > 0 || sent !== grant.methods.length > 0) {
     context3.addIssue({
       code: "custom",
       path: ["origins"],
-      message: "A credential sent with a request names an origin and a method; a key that signs typed data names neither."
+      message: "A credential sent with a request names an origin and a method; one never sent, a key that signs typed data or a secret that verifies, names neither."
     });
   }
   if (placement2.scheme === "signature") {
@@ -87006,6 +87007,8 @@ function grantPlacement(placement2) {
         algorithm: placement2.algorithm,
         header_name: signatureHeader(placement2.algorithm)
       };
+    case "verify":
+      return { scheme: "verify", algorithm: placement2.algorithm };
     case "typed-data": {
       const domains = placement2.domains.map(({ chainId, verifyingContract }) => ({
         chain_id: chainId,
@@ -90924,7 +90927,8 @@ var CREDENTIAL_REFUSALS = {
   origin: "its grant does not name this origin",
   method: "its grant does not allow this method",
   domain: "its grant does not sign in this domain",
-  type: "its grant does not sign this type"
+  type: "its grant does not sign this type",
+  use: "it is held for another use"
 };
 var CredentialRefusedError = class extends Error {
   handleId;
@@ -91077,7 +91081,8 @@ function createCredentialCustody(input2) {
         issuedAt: canonicalInstant(input2.now(), "entry time"),
         expiresAt: entry.expiresAt
       });
-      if (grant.placement.scheme === "typed-data") {
+      if (grant.placement.scheme === "verify") {
+      } else if (grant.placement.scheme === "typed-data") {
         if (evmAddress(entry.secret) !== grant.placement.signer) {
           throw new Error("A typed-data credential holds the EVM key its grant names the address of.");
         }
@@ -91131,7 +91136,7 @@ function createCredentialCustody(input2) {
         throw new CredentialRefusedError(handleId, life);
       const { placement: placement2 } = found.stored.grant;
       if (placement2.scheme !== "typed-data")
-        throw new CredentialRefusedError(handleId, "type");
+        throw new CredentialRefusedError(handleId, "use");
       const { digest: signed, scope: scope2 } = typedDataDigest(typedData);
       const domains = placement2.domains.filter((domain2) => domain2.chain_id === scope2.chainId && domain2.verifying_contract === scope2.verifyingContract);
       if (domains.length === 0)
@@ -91139,6 +91144,20 @@ function createCredentialCustody(input2) {
       if (!placement2.types.includes(scope2.type))
         throw new CredentialRefusedError(handleId, "type");
       return signDigest(found.secret, signed);
+    },
+    async verifySignature(handleId, asked) {
+      const signatures = external_exports.array(external_exports.instanceof(Uint8Array)).max(MAXIMUM_SIGNATURES).parse(asked.signatures);
+      const found = await held(handleId);
+      if (!found)
+        throw new CredentialRefusedError(handleId, "unknown");
+      const life = lifeRefusal(found.stored, input2.now());
+      if (life)
+        throw new CredentialRefusedError(handleId, life);
+      if (found.stored.grant.placement.scheme !== "verify") {
+        throw new CredentialRefusedError(handleId, "use");
+      }
+      const expected = createHmac2("sha256", found.secret).update(asked.message).digest();
+      return signatures.some((signature) => signature.byteLength === expected.byteLength && timingSafeEqual(signature, expected));
     },
     async sealTo(handleId, recipientPublicKey) {
       if (recipientPublicKey.byteLength !== SEALED_BOX_PUBLIC_KEY_BYTES) {
@@ -91155,6 +91174,7 @@ function createCredentialCustody(input2) {
   };
 }
 var MAXIMUM_SCRUBBED_HANDLES = 16;
+var MAXIMUM_SIGNATURES = 8;
 function refusalOf(stored, exchange) {
   const { grant } = stored;
   const life = lifeRefusal(stored, exchange.now);
@@ -91194,8 +91214,8 @@ function exchangeCredential(grant, secret) {
       secret
     };
   }
-  if (placement2.scheme === "typed-data") {
-    throw new Error("A key that signs typed data is never sent with a request.");
+  if (placement2.scheme === "typed-data" || placement2.scheme === "verify") {
+    throw new Error("A key that signs typed data, or a secret that verifies, is never sent with a request.");
   }
   return "field" in placement2 ? { handleId: grant.handle_id, scheme: "form", field: placement2.field, secret } : {
     handleId: grant.handle_id,
@@ -91217,8 +91237,8 @@ function keepRules(rules) {
     throw new Error(`One response issues at most ${MAXIMUM_EXCHANGE_HANDLES} kept credentials.`);
   }
   for (const rule of rules) {
-    if (rule.placement.scheme === "signature" || rule.placement.scheme === "typed-data") {
-      throw new Error("A response issues secrets that travel, never a key that signs.");
+    if (rule.placement.scheme === "signature" || rule.placement.scheme === "typed-data" || rule.placement.scheme === "verify") {
+      throw new Error("A response issues secrets that travel, never a key that signs or verifies.");
     }
     pointerSchema2.parse(rule.pointer);
     if (rule.expiresInPointer !== void 0)

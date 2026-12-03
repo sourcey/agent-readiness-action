@@ -1,5 +1,5 @@
 {
   "name": "sourcey-agent-readiness-action",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "executor_digest": "sha256:aaeec51699063512f7562cbce11e50c85c164e854fccd5d717ea4fb2287d40d5"
 }
