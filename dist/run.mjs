@@ -85913,6 +85913,7 @@ async function pinnedHttpsRequest(input2) {
   }
   const address = [...addresses].sort((left, right) => `${left.family}:${left.address}`.localeCompare(`${right.family}:${right.address}`))[0];
   const remaining = remainingTime(input2.deadline);
+  const head = input2.method === "HEAD";
   return new Promise((resolve, reject) => {
     const request3 = httpsRequest(url2, {
       method: input2.method,
@@ -85922,18 +85923,18 @@ async function pinnedHttpsRequest(input2) {
       signal: AbortSignal.timeout(remaining),
       headers: {
         ...input2.headers,
-        "accept-encoding": ACCEPTED_CONTENT_ENCODINGS,
+        "accept-encoding": head ? "identity" : ACCEPTED_CONTENT_ENCODINGS,
         "user-agent": input2.userAgent
       }
     }, async (response2) => {
       try {
         const length = Number(response2.headers["content-length"] ?? 0);
-        if (Number.isFinite(length) && length > input2.maximumBytes) {
+        if (!head && Number.isFinite(length) && length > input2.maximumBytes) {
           throw new PublicHttpsError("byte_limit");
         }
         const status = response2.statusCode ?? 502;
         const redirect = REDIRECT_STATUSES.has(status);
-        const bytes = input2.method === "HEAD" ? new Uint8Array() : await decodeBoundedBody({
+        const bytes = head ? new Uint8Array() : await decodeBoundedBody({
           body: response2,
           contentEncoding: redirect ? void 0 : response2.headers["content-encoding"],
           maximumBytes: input2.maximumBytes
@@ -85946,7 +85947,8 @@ async function pinnedHttpsRequest(input2) {
         }).catch(() => null) : bytes : void 0;
         const received = responseHeaders(response2.headers);
         received.delete("content-encoding");
-        received.delete("content-length");
+        if (!head)
+          received.delete("content-length");
         resolve({
           status,
           headers: received,
@@ -86293,7 +86295,65 @@ var DEFAULT_RECORDED_RESPONSE_HEADERS = [
   "x-ratelimit-reset"
 ];
 var UNKNOWN_MEDIA_TYPE = "application/octet-stream";
+var ExchangeNotSentError = class extends Error {
+  name = "ExchangeNotSentError";
+  constructor(cause) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+};
 async function performHttpExchange(input2) {
+  let prepared;
+  try {
+    prepared = prepareExchange(input2);
+  } catch (error63) {
+    throw new ExchangeNotSentError(error63);
+  }
+  const { urls, headers, body: body2, held, recorded, sent, startedAt } = prepared;
+  const { request: request3 } = input2;
+  const finishedAt = () => latest(startedAt, input2.now());
+  try {
+    const response2 = await pinnedHttpsRequest({
+      url: urls.sent,
+      method: request3.method,
+      headers,
+      ...body2 ? { body: body2.bytes } : {},
+      userAgent: input2.userAgent,
+      maximumBytes: input2.limits.maximumBytes,
+      deadline: Date.now() + input2.limits.timeoutMs
+    });
+    const inspected = response2.redirectBody === void 0 ? response2.bytes : response2.redirectBody;
+    const issued = input2.issuedSecrets && inspected !== null ? input2.issuedSecrets(inspected) : [];
+    const echoesSecret = carriesSecret([...held, ...issued]);
+    const unreadable = input2.issuedSecrets !== void 0 && inspected === null || issued.some((secret) => secret.length < MINIMUM_SECRET_LENGTH);
+    const record2 = sealExchangeRecord({
+      started_at: startedAt,
+      finished_at: finishedAt(),
+      outcome: "responded",
+      request: sent,
+      response: {
+        status: response2.status,
+        headers: recordableResponseHeaders([...response2.headers.entries()].filter(([name, value]) => !unreadable && recorded.has(name.toLowerCase()) && !echoesSecret(value))),
+        body: {
+          media_type: recordedMediaType(unreadable || echoesSecret(response2.headers.get("content-type") ?? "") ? null : response2.headers.get("content-type")),
+          content_digest: sha256Bytes(response2.bytes),
+          content_bytes: response2.bytes.byteLength
+        }
+      }
+    });
+    return { record: record2, body: response2.bytes };
+  } catch (error63) {
+    const failure2 = publicHttpsFailure(error63);
+    const record2 = sealExchangeRecord({
+      started_at: startedAt,
+      finished_at: finishedAt(),
+      outcome: "transport_error",
+      request: sent,
+      reason: failure2.reason
+    });
+    return { record: record2, body: null };
+  }
+}
+function prepareExchange(input2) {
   const { request: request3 } = input2;
   const credentials = input2.credentials ?? [];
   if (credentials.length > MAXIMUM_EXCHANGE_CREDENTIALS) {
@@ -86357,48 +86417,7 @@ async function performHttpExchange(input2) {
     request: sent,
     reason: "other"
   });
-  const finishedAt = () => latest(startedAt, input2.now());
-  try {
-    const response2 = await pinnedHttpsRequest({
-      url: urls.sent,
-      method: request3.method,
-      headers,
-      ...body2 ? { body: body2.bytes } : {},
-      userAgent: input2.userAgent,
-      maximumBytes: input2.limits.maximumBytes,
-      deadline: Date.now() + input2.limits.timeoutMs
-    });
-    const inspected = response2.redirectBody === void 0 ? response2.bytes : response2.redirectBody;
-    const issued = input2.issuedSecrets && inspected !== null ? input2.issuedSecrets(inspected) : [];
-    const echoesSecret = carriesSecret([...held, ...issued]);
-    const unreadable = input2.issuedSecrets !== void 0 && inspected === null || issued.some((secret) => secret.length < MINIMUM_SECRET_LENGTH);
-    const record2 = sealExchangeRecord({
-      started_at: startedAt,
-      finished_at: finishedAt(),
-      outcome: "responded",
-      request: sent,
-      response: {
-        status: response2.status,
-        headers: recordableResponseHeaders([...response2.headers.entries()].filter(([name, value]) => !unreadable && recorded.has(name.toLowerCase()) && !echoesSecret(value))),
-        body: {
-          media_type: recordedMediaType(unreadable || echoesSecret(response2.headers.get("content-type") ?? "") ? null : response2.headers.get("content-type")),
-          content_digest: sha256Bytes(response2.bytes),
-          content_bytes: response2.bytes.byteLength
-        }
-      }
-    });
-    return { record: record2, body: response2.bytes };
-  } catch (error63) {
-    const failure2 = publicHttpsFailure(error63);
-    const record2 = sealExchangeRecord({
-      started_at: startedAt,
-      finished_at: finishedAt(),
-      outcome: "transport_error",
-      request: sent,
-      reason: failure2.reason
-    });
-    return { record: record2, body: null };
-  }
+  return { urls, headers, body: body2, held, recorded, sent, startedAt };
 }
 function credentialHandleDigest(handleId) {
   return digest({ credential_handle: handleId });
@@ -87793,6 +87812,40 @@ function createCredentialCustody(input2) {
       secrets: read
     };
   }
+  async function prepare(asked) {
+    const rules = keepRules(asked.keep ?? []);
+    withholding(asked);
+    if (asked.handles.length > MAXIMUM_EXCHANGE_HANDLES || new Set(asked.handles).size !== asked.handles.length) {
+      throw new Error(`An exchange attaches at most ${MAXIMUM_EXCHANGE_HANDLES} credentials.`);
+    }
+    const origin = canonicalOrigin(asked.request.url);
+    const now = input2.now();
+    const scrub = external_exports.array(external_exports.string()).max(MAXIMUM_SCRUBBED_HANDLES).parse(asked.scrub ?? []);
+    if (new Set(scrub).size !== scrub.length)
+      throw new Error("A credential is named to scrub once.");
+    const credentials = [];
+    for (const handleId of asked.handles) {
+      const found = await held(handleId);
+      if (!found)
+        throw new CredentialRefusedError(handleId, "unknown");
+      const refusal = refusalOf(found.stored, { origin, method: asked.request.method, now });
+      if (refusal)
+        throw new CredentialRefusedError(handleId, refusal);
+      credentials.push(exchangeCredential(found.stored.grant, found.secret));
+    }
+    const heldSecrets = [];
+    for (const handleId of scrub) {
+      const found = await held(handleId);
+      if (!found)
+        throw new CredentialRefusedError(handleId, "unknown");
+      heldSecrets.push(...echoValues(found.secret, found.stored.grant.placement.scheme));
+    }
+    const issuing = rules.map(({ pointer, placement: placement2 }) => ({
+      pointer,
+      scheme: placement2.scheme
+    }));
+    return { rules, credentials, heldSecrets, issuing };
+  }
   return {
     async enter(entry) {
       assertHoldable(entry.secret, entry.placement.scheme);
@@ -87807,36 +87860,13 @@ function createCredentialCustody(input2) {
       return grant;
     },
     async exchange(asked) {
-      const rules = keepRules(asked.keep ?? []);
-      if (asked.handles.length > MAXIMUM_EXCHANGE_HANDLES || new Set(asked.handles).size !== asked.handles.length) {
-        throw new Error(`An exchange attaches at most ${MAXIMUM_EXCHANGE_HANDLES} credentials.`);
+      let prepared;
+      try {
+        prepared = await prepare(asked);
+      } catch (error63) {
+        throw error63 instanceof CredentialRefusedError ? error63 : new ExchangeNotSentError(error63);
       }
-      const origin = canonicalOrigin(asked.request.url);
-      const now = input2.now();
-      const scrub = external_exports.array(external_exports.string()).max(MAXIMUM_SCRUBBED_HANDLES).parse(asked.scrub ?? []);
-      if (new Set(scrub).size !== scrub.length)
-        throw new Error("A credential is named to scrub once.");
-      const credentials = [];
-      for (const handleId of asked.handles) {
-        const found = await held(handleId);
-        if (!found)
-          throw new CredentialRefusedError(handleId, "unknown");
-        const refusal = refusalOf(found.stored, { origin, method: asked.request.method, now });
-        if (refusal)
-          throw new CredentialRefusedError(handleId, refusal);
-        credentials.push(exchangeCredential(found.stored.grant, found.secret));
-      }
-      const heldSecrets = [];
-      for (const handleId of scrub) {
-        const found = await held(handleId);
-        if (!found)
-          throw new CredentialRefusedError(handleId, "unknown");
-        heldSecrets.push(...echoValues(found.secret, found.stored.grant.placement.scheme));
-      }
-      const issuing = rules.map(({ pointer, placement: placement2 }) => ({
-        pointer,
-        scheme: placement2.scheme
-      }));
+      const { rules, credentials, heldSecrets, issuing } = prepared;
       const exchange = await performHttpExchange({
         request: asked.request,
         credentials,
@@ -87996,13 +88026,17 @@ function canonicalOrigin(value) {
   return url2.origin;
 }
 function withhold(outcome, asked) {
+  const { pointers, literals } = withholding(asked);
+  const fields = withholdFields(outcome, pointers);
+  return asked.shapeSuccess === true ? shapeSuccessBody(fields, literals) : fields;
+}
+function withholding(asked) {
   const pointers = external_exports.array(pointerSchema2).max(MAXIMUM_EXCHANGE_HANDLES).parse(asked.withhold ?? []);
   const literals = shapeLiteralsSchema.parse(asked.shapeLiterals ?? []);
   if (literals.length > 0 && asked.shapeSuccess !== true) {
     throw new Error("Shape literals are kept only from a shaped success.");
   }
-  const fields = withholdFields(outcome, pointers);
-  return asked.shapeSuccess === true ? shapeSuccessBody(fields, literals) : fields;
+  return { pointers, literals };
 }
 function sortedUnique(values) {
   return values.every((value, index) => index === 0 || values[index - 1] < value);
@@ -88377,17 +88411,31 @@ async function journaledExchange(input2) {
   if (credentialed && !custody)
     throw new CredentialCustodyAbsentError(input2.key);
   const request3 = exchangeRequestDigest(exchange);
-  const effect = await performEffect({
-    journal: input2.journal,
-    key: input2.key,
-    request: request3,
-    ...input2.budgets ? { budgets: input2.budgets } : {},
-    ...input2.reserve ? { reserve: input2.reserve } : {},
-    now: input2.now,
-    perform: async () => ({
-      result: await retainOutcome(input2.content, request3, credentialed && custody ? await custody.exchange(exchange) : await input2.uncredentialed.exchange(exchange))
-    })
-  });
+  let effect;
+  try {
+    effect = await performEffect({
+      journal: input2.journal,
+      key: input2.key,
+      request: request3,
+      ...input2.budgets ? { budgets: input2.budgets } : {},
+      ...input2.reserve ? { reserve: input2.reserve } : {},
+      now: input2.now,
+      perform: async () => {
+        let performed;
+        try {
+          performed = credentialed && custody ? await custody.exchange(exchange) : await input2.uncredentialed.exchange(exchange);
+        } catch (error63) {
+          if (error63 instanceof CredentialRefusedError || error63 instanceof ExchangeNotSentError) {
+            throw new EffectNotPerformedError(error63);
+          }
+          throw error63;
+        }
+        return { result: await retainOutcome(input2.content, request3, performed) };
+      }
+    });
+  } catch (error63) {
+    throw error63 instanceof EffectNotPerformedError ? error63.cause : error63;
+  }
   if (effect.kind === "pending")
     return { kind: "pending" };
   if (effect.kind !== "completed")
