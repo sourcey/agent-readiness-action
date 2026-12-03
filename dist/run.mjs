@@ -86043,7 +86043,7 @@ async function decodeBoundedBody(input2) {
   const encoding = header?.trim().toLowerCase() || "identity";
   const decoder = encoding === "identity" ? null : encoding === "gzip" || encoding === "x-gzip" ? createGunzip() : encoding === "deflate" ? createInflate() : encoding === "br" ? createBrotliDecompress() : void 0;
   if (decoder === void 0) {
-    throw new PublicHttpsError("policy_blocked", {
+    throw new PublicHttpsError("other", {
       message: `Content encoding '${encoding}' is unsupported.`
     });
   }
@@ -86483,13 +86483,12 @@ async function performHttpExchange(input2) {
   } catch (error63) {
     throw new ExchangeNotSentError(error63);
   }
-  const { urls, headers, body: body2, held, recorded, sent, startedAt } = prepared;
-  const { request: request3 } = input2;
+  const { method, urls, headers, body: body2, held, signed, recorded, sent, startedAt } = prepared;
   const finishedAt = () => latest(startedAt, input2.now());
   try {
     const response2 = await pinnedHttpsRequest({
       url: urls.sent,
-      method: request3.method,
+      method,
       headers,
       ...body2 ? { body: body2.bytes } : {},
       userAgent: input2.userAgent,
@@ -86500,6 +86499,7 @@ async function performHttpExchange(input2) {
     const issued = input2.issuedSecrets && inspected !== null ? input2.issuedSecrets(inspected) : [];
     const echoesSecret = carriesSecret([...held, ...issued]);
     const unreadable = input2.issuedSecrets !== void 0 && inspected === null || issued.some((secret) => secret.length < MINIMUM_SECRET_LENGTH);
+    const named = [...response2.headers.entries()].filter(([name, value]) => !unreadable && recorded.has(name.toLowerCase()) && !echoesSecret(value));
     const record2 = sealExchangeRecord({
       started_at: startedAt,
       finished_at: finishedAt(),
@@ -86507,7 +86507,7 @@ async function performHttpExchange(input2) {
       request: sent,
       response: {
         status: response2.status,
-        headers: recordableResponseHeaders([...response2.headers.entries()].filter(([name, value]) => !unreadable && recorded.has(name.toLowerCase()) && !echoesSecret(value))),
+        headers: recordableResponseHeaders(named),
         body: {
           media_type: recordedMediaType(unreadable || echoesSecret(response2.headers.get("content-type") ?? "") ? null : response2.headers.get("content-type")),
           content_digest: sha256Bytes(response2.bytes),
@@ -86515,7 +86515,12 @@ async function performHttpExchange(input2) {
         }
       }
     });
-    return { record: record2, body: response2.bytes };
+    return {
+      record: record2,
+      // A token signed for this request is a bearer while it lives, so no answer returns it.
+      body: bodyCarriesSecret(response2.bytes, signed) ? null : response2.bytes,
+      headers: named.map(([name, value]) => [name.toLowerCase(), value.trim()]).filter(([, value]) => value.length > 0)
+    };
   } catch (error63) {
     const failure2 = publicHttpsFailure(error63);
     const record2 = sealExchangeRecord({
@@ -86525,11 +86530,21 @@ async function performHttpExchange(input2) {
       request: sent,
       reason: failure2.reason
     });
-    return { record: record2, body: null };
+    return { record: record2, body: null, headers: [] };
   }
 }
 function prepareExchange(input2) {
-  const { request: request3 } = input2;
+  const request3 = {
+    method: input2.request.method,
+    url: input2.request.url,
+    ...input2.request.headers ? { headers: { ...input2.request.headers } } : {},
+    ...input2.request.body ? {
+      body: {
+        bytes: Uint8Array.from(input2.request.body.bytes),
+        mediaType: input2.request.body.mediaType
+      }
+    } : {}
+  };
   const credentials = input2.credentials ?? [];
   if (credentials.length > MAXIMUM_EXCHANGE_CREDENTIALS) {
     throw new Error(`An exchange carries at most ${MAXIMUM_EXCHANGE_CREDENTIALS} credentials.`);
@@ -86573,9 +86588,10 @@ function prepareExchange(input2) {
     Object.assign(headers, made);
   }
   const recorded = recordedNames(input2.recordedResponseHeaders);
+  const minted = signed.map((value) => value.replace(/^Bearer /u, ""));
   const held = [
     ...credentials.flatMap(({ secret, scheme }) => echoValues(secret, scheme)),
-    ...signed.map((value) => value.replace(/^Bearer /u, "")),
+    ...minted,
     ...input2.heldSecrets ?? []
   ];
   const sent = {
@@ -86596,7 +86612,17 @@ function prepareExchange(input2) {
     request: sent,
     reason: "other"
   });
-  return { urls, headers, body: body2, held, recorded, sent, startedAt };
+  return {
+    method: request3.method,
+    urls,
+    headers,
+    body: body2,
+    held,
+    signed: minted,
+    recorded,
+    sent,
+    startedAt
+  };
 }
 function credentialHandleDigest(handleId) {
   return digest({ credential_handle: handleId });
@@ -86743,6 +86769,19 @@ function carriesSecret(secrets) {
   const longest = Math.max(0, ...numeric.map((secret) => secret.length));
   return (value) => plain.length > 0 && readings(value).some((view) => plain.some((secret) => view.includes(secret)) || numeric.length > 0 && numbersIn(view, longest).some((number4) => numeric.includes(number4)));
 }
+function bodyCarriesSecret(body2, secrets) {
+  if (secrets.length === 0)
+    return false;
+  const carries = carriesSecret(secrets);
+  const bytes = Buffer.from(body2.buffer, body2.byteOffset, body2.byteLength);
+  const swapped = Buffer.from(bytes.subarray(0, bytes.byteLength - bytes.byteLength % 2)).swap16();
+  return [
+    bytes.toString("utf8"),
+    bytes.toString("latin1"),
+    bytes.toString("utf16le"),
+    swapped.toString("utf16le")
+  ].some(carries);
+}
 function readings(value) {
   const views = /* @__PURE__ */ new Set([value]);
   let layer = [value];
@@ -86829,21 +86868,14 @@ function canonicalInstant(value, label) {
 
 // node_modules/almanac/dist/modules/custody/src/echoes.js
 function withholdEchoes(outcome, secrets) {
-  const { record: record2, body: body2 } = outcome.exchange;
-  if (body2 === null || secrets.length === 0)
+  const { body: body2 } = outcome.exchange;
+  if (body2 === null || !bodyCarriesSecret(body2, secrets))
     return outcome;
-  const carries = carriesSecret(secrets);
-  const bytes = Buffer.from(body2);
-  const swapped = Buffer.from(bytes.subarray(0, bytes.byteLength - bytes.byteLength % 2)).swap16();
-  const texts2 = [
-    bytes.toString("utf8"),
-    bytes.toString("latin1"),
-    bytes.toString("utf16le"),
-    swapped.toString("utf16le")
-  ];
-  if (!texts2.some(carries))
-    return outcome;
-  return { ...outcome, exchange: { record: record2, body: null }, redacted: [...outcome.redacted, ""] };
+  return {
+    ...outcome,
+    exchange: { ...outcome.exchange, body: null },
+    redacted: [...outcome.redacted, ""]
+  };
 }
 
 // node_modules/almanac/dist/modules/custody/src/grants.js
@@ -87082,7 +87114,7 @@ function withholdFields(outcome, pointers) {
   const { record: record2, body: body2 } = outcome.exchange;
   if (pointers.length === 0 || body2 === null)
     return outcome;
-  const withheld = { ...outcome, exchange: { record: record2, body: null } };
+  const withheld = { ...outcome, exchange: { ...outcome.exchange, body: null } };
   let text;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(body2);
@@ -87097,7 +87129,7 @@ function withholdFields(outcome, pointers) {
     return outcome;
   return {
     ...outcome,
-    exchange: { record: record2, body: new TextEncoder().encode(redacted.text) },
+    exchange: { ...outcome.exchange, body: new TextEncoder().encode(redacted.text) },
     redacted: [...outcome.redacted, ...redacted.present]
   };
 }
@@ -87146,7 +87178,11 @@ function shapeSuccessBody(outcome, literals) {
   try {
     document2 = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body2));
   } catch {
-    return { ...outcome, exchange: { record: record2, body: null }, redacted: [...outcome.redacted, ""] };
+    return {
+      ...outcome,
+      exchange: { ...outcome.exchange, body: null },
+      redacted: [...outcome.redacted, ""]
+    };
   }
   const shaped = shapeOf(document2);
   for (const { pointer, values } of literals) {
@@ -87166,7 +87202,7 @@ function shapeSuccessBody(outcome, literals) {
   }
   return {
     ...outcome,
-    exchange: { record: record2, body: new TextEncoder().encode(JSON.stringify(shaped)) },
+    exchange: { ...outcome.exchange, body: new TextEncoder().encode(JSON.stringify(shaped)) },
     redacted: [...outcome.redacted, ""]
   };
 }
@@ -90946,14 +90982,14 @@ function createCredentialCustody(input2) {
     const stored = HANDLE_ID.test(handleId) ? await store.read(handleId) : null;
     return stored ? { stored, secret: keys.unseal(stored.grant, stored.secret) } : null;
   }
-  async function keepIssued(exchange, rules) {
+  async function keepIssued(exchange, rules, holding) {
     const { record: record2, body: body2 } = exchange;
     const plain = { outcome: { exchange, kept: [], redacted: [], keepFailure: null }, secrets: [] };
     if (record2.outcome !== "responded" || body2 === null)
       return plain;
     const successful = record2.response.status >= 200 && record2.response.status <= 299;
     const withheld = (keepFailure) => ({
-      outcome: { exchange: { record: record2, body: null }, kept: [], redacted: [], keepFailure },
+      outcome: { exchange: { ...exchange, body: null }, kept: [], redacted: [], keepFailure },
       secrets: []
     });
     let text;
@@ -91021,6 +91057,12 @@ function createCredentialCustody(input2) {
         failures.push(`${rule.pointer} is not a credential custody can carry.`);
         continue;
       }
+      const values = echoValues(secret, rule.placement.scheme);
+      const echoes = (held2) => values.some((value) => held2.includes(value));
+      if (echoes(holding.scrubbed) || holding.attached.some(({ grant: held2, values: sent }) => echoes(sent) && !within(grant, held2))) {
+        failures.push(`${rule.pointer} is a credential custody already holds, issued past its grant.`);
+        continue;
+      }
       issued.push({ grant, secret: keys.seal(grant, secret) });
     }
     await store.insert(issued.map(({ grant, secret }) => ({ grant, secret })));
@@ -91028,7 +91070,7 @@ function createCredentialCustody(input2) {
       outcome: {
         // A body nothing was taken from returns exactly as the service sent it.
         exchange: {
-          record: record2,
+          ...exchange,
           body: unreadable ? null : redacted.length === 0 ? body2 : new TextEncoder().encode(redactedText(text, redacted))
         },
         kept: issued.map(({ grant }) => grant),
@@ -91050,6 +91092,7 @@ function createCredentialCustody(input2) {
     if (new Set(scrub).size !== scrub.length)
       throw new Error("A credential is named to scrub once.");
     const credentials = [];
+    const attached = [];
     for (const handleId of asked.handles) {
       const found = await held(handleId);
       if (!found)
@@ -91057,7 +91100,12 @@ function createCredentialCustody(input2) {
       const refusal = refusalOf(found.stored, { origin, method: asked.request.method, now });
       if (refusal)
         throw new CredentialRefusedError(handleId, refusal);
-      credentials.push(exchangeCredential(found.stored.grant, found.secret));
+      const credential2 = exchangeCredential(found.stored.grant, found.secret);
+      credentials.push(credential2);
+      attached.push({
+        grant: found.stored.grant,
+        values: echoValues(credential2.secret, credential2.scheme)
+      });
     }
     const heldSecrets = [];
     for (const handleId of scrub) {
@@ -91070,7 +91118,7 @@ function createCredentialCustody(input2) {
       pointer,
       scheme: placement2.scheme
     }));
-    return { rules, credentials, heldSecrets, issuing };
+    return { rules, credentials, attached, heldSecrets, issuing };
   }
   return {
     async enter(entry) {
@@ -91092,14 +91140,15 @@ function createCredentialCustody(input2) {
       await store.insert([{ grant, secret: keys.seal(grant, entry.secret) }]);
       return grant;
     },
-    async exchange(asked) {
+    async exchange(request3) {
+      const asked = structuredClone(request3);
       let prepared;
       try {
         prepared = await prepare(asked);
       } catch (error63) {
         throw error63 instanceof CredentialRefusedError ? error63 : new ExchangeNotSentError(error63);
       }
-      const { rules, credentials, heldSecrets, issuing } = prepared;
+      const { rules, credentials, attached, heldSecrets, issuing } = prepared;
       const exchange = await performHttpExchange({
         request: asked.request,
         credentials,
@@ -91110,7 +91159,7 @@ function createCredentialCustody(input2) {
         ...issuing.length > 0 ? { issuedSecrets: (body2) => issuedSecretsIn(body2, issuing) } : {},
         now: input2.now
       });
-      const issued = issuing.length === 0 ? { outcome: { exchange, kept: [], redacted: [], keepFailure: null }, secrets: [] } : await keepIssued(exchange, rules);
+      const issued = issuing.length === 0 ? { outcome: { exchange, kept: [], redacted: [], keepFailure: null }, secrets: [] } : await keepIssued(exchange, rules, { attached, scrubbed: heldSecrets });
       return withholdEchoes(withhold(issued.outcome, asked), [
         ...credentials.flatMap(({ secret, scheme }) => echoValues(secret, scheme)),
         ...heldSecrets,
@@ -91228,6 +91277,9 @@ function assertHoldable(secret, scheme) {
   if (heldValues(secret, scheme).some((value) => value.length < MINIMUM_SECRET_LENGTH)) {
     throw new Error(`Custody holds secrets of at least ${MINIMUM_SECRET_LENGTH} characters, so none can pass unseen in what returns.`);
   }
+}
+function within(grant, held) {
+  return JSON.stringify(grant.placement) === JSON.stringify(held.placement) && grant.origins.every((origin) => held.origins.includes(origin)) && grant.methods.every((method) => held.methods.includes(method)) && (held.expires_at === null || grant.expires_at !== null && Date.parse(grant.expires_at) <= Date.parse(held.expires_at));
 }
 function heldValues(secret, scheme) {
   return scheme === "typed-data" ? [secret, secret.replace(/^0x/u, "")] : echoValues(secret, scheme);
@@ -91620,7 +91672,12 @@ var outcomeSchema = external_exports.object({
   body: external_exports.object({ content_digest: external_exports.string().regex(DIGEST_PATTERN), media_type: external_exports.string().min(1) }).strict().nullable(),
   kept: external_exports.array(credentialGrantSchema),
   redacted: external_exports.array(external_exports.string()),
-  keep_failure: external_exports.string().nullable()
+  keep_failure: external_exports.string().nullable(),
+  /**
+   * The response headers the record names, whole. Absent from an outcome retained before
+   * they were, whose record's headers are what it returned.
+   */
+  headers: external_exports.array(external_exports.tuple([external_exports.string(), external_exports.string()])).optional()
 }).strict();
 var CredentialCustodyAbsentError = class extends Error {
   key;
@@ -91740,7 +91797,8 @@ async function retainOutcome(content, request3, outcome) {
     body: reference,
     kept: outcome.kept,
     redacted: outcome.redacted,
-    keep_failure: outcome.keepFailure
+    keep_failure: outcome.keepFailure,
+    headers: outcome.exchange.headers
   }));
   const outcomeDigest = sha256Bytes(document2);
   await content.put(outcomeDigest, document2, "application/json");
@@ -91766,7 +91824,11 @@ async function readExchangeOutcome(content, outcomeDigest) {
   }
   return {
     request: outcome.request ?? null,
-    exchange: { record: record2, body: body2 },
+    exchange: {
+      record: record2,
+      body: body2,
+      headers: outcome.headers ?? (record2.outcome === "responded" ? record2.response.headers : [])
+    },
     kept: outcome.kept,
     redacted: outcome.redacted,
     keepFailure: outcome.keep_failure
@@ -93055,6 +93117,9 @@ function responseHeader2(record2, name) {
 }
 
 // dist/modules/agent-readiness-engine/src/mcp-session.js
+function recordedAnswer(record2, body2) {
+  return { record: record2, body: body2, headers: record2.outcome === "responded" ? record2.response.headers : [] };
+}
 var MCP_MODERN_VERSIONS = MCP_STATELESS_PROTOCOL_REVISIONS;
 var MCP_LEGACY_VERSIONS = MCP_HANDSHAKE_PROTOCOL_REVISIONS;
 var MCP_MODERN_ERRORS = {
@@ -93594,7 +93659,7 @@ async function performBinding(input2) {
       const state = { purpose, callId: call.call_id, role: "session_opening" };
       const send = (request3) => exchange({ ...state }, request3, handles).then((performed) => {
         answered(call.call_id, performed);
-        return { record: performed.record, body: performed.body };
+        return recordedAnswer(performed.record, performed.body);
       });
       let session;
       try {
@@ -93659,7 +93724,7 @@ async function performBinding(input2) {
     const asked = oauthTokenRequest(request3);
     const performed = await exchange({ purpose: "delegation", callId: AGENT_READINESS_OAUTH_TOKEN_CALL, role: "request" }, asked.request, asked.handles, asked.keep);
     const outcome = {
-      exchange: { record: performed.record, body: performed.body },
+      exchange: recordedAnswer(performed.record, performed.body),
       kept: performed.kept,
       redacted: [],
       keepFailure: performed.keepFailure
