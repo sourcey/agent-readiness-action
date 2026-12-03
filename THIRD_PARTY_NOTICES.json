@@ -579,14 +579,29 @@
       "name": "almanac",
       "version": "0.0.0",
       "license": "MIT",
-      "resolved": "https://artifacts.sourcey.com/almanac/sha256-bbba63c3e73121ee58f3de79e4f6bb1dab77bd1cc49399942c71a552d1fa8739/almanac-sha256-bbba63c3e73121ee58f3de79e4f6bb1dab77bd1cc49399942c71a552d1fa8739.tar.gz",
-      "integrity": "sha512-Hpt+H6XW1vUTvvGHzq0Ygf1B5XxxzeXL0Bl7n6jn/8pPpZI5ox+0HJTyGwv940lsNeaFTY8H/LLqX4SfDBtAIg==",
+      "resolved": "https://artifacts.sourcey.com/almanac/sha256-6fa5f9f45bde8b2272354d56a44ad8cfcd133047fc01b9dbc174b4d857d5c57e/almanac-sha256-6fa5f9f45bde8b2272354d56a44ad8cfcd133047fc01b9dbc174b4d857d5c57e.tar.gz",
+      "integrity": "sha512-M52yzbNKMzj8ztYpeeNOGzH+Tau06EaTWiVFsHpu19CjLz7UX7YXwYZRFyQiol20qpD7udNc/J6nyNmFw/3lsA==",
       "lock_path": "node_modules/almanac",
       "license_files": [
         {
           "path": "node_modules/almanac/LICENSE",
           "sha256": "sha256:60dd3fcb1bd0f2668ffd74c316ae6664ea317407361a1ad62152008416aebb6d",
           "bytes": 1064
+        }
+      ]
+    },
+    {
+      "name": "@noble/curves",
+      "version": "2.4.0",
+      "license": "MIT",
+      "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz",
+      "integrity": "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==",
+      "lock_path": "node_modules/almanac/node_modules/@noble/curves",
+      "license_files": [
+        {
+          "path": "node_modules/almanac/node_modules/@noble/curves/LICENSE",
+          "sha256": "sha256:4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+          "bytes": 1109
         }
       ]
     },
@@ -1477,10 +1492,10 @@
     },
     {
       "name": "provenry",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "license": "MIT",
-      "resolved": "https://registry.npmjs.org/provenry/-/provenry-0.4.0.tgz",
-      "integrity": "sha512-18oi8lUFL8tgrpjBnSm1+PS4IYyG/CcGK+TUhUG9mgd2kZ7ZkJiGwGjA5eZBxlWsZuacCRZp4w223Y+uiw82DA==",
+      "resolved": "https://registry.npmjs.org/provenry/-/provenry-0.5.0.tgz",
+      "integrity": "sha512-G1txOEZzajcZ14mrQYqZWfM7PGiMn5th2THtc5MzB8Z7adxsgdl0VU5N53ITJK02ThzUO/cJ29wLbe37wLpCnA==",
       "lock_path": "node_modules/provenry",
       "license_files": [
         {

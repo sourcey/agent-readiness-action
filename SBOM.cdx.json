@@ -962,13 +962,38 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1e9b7e1fa5d6d6f513bef187cead1881fd41e57c71cde5cbd0197b9fa8e7ffca4fa59239a31fb41c94f21b0bfde3496c35e6854d8f07fcb2ea5f849f0c1b4022"
+          "content": "339db2cdb34a3338fcced62979e34e1b31fe4dabb4e846935a2545b07a6ed7d0a32f3ed45fb617c18651172422a25db4aa90fbb9d35cfc9ea7c8d985c3fde5b0"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://artifacts.sourcey.com/almanac/sha256-bbba63c3e73121ee58f3de79e4f6bb1dab77bd1cc49399942c71a552d1fa8739/almanac-sha256-bbba63c3e73121ee58f3de79e4f6bb1dab77bd1cc49399942c71a552d1fa8739.tar.gz"
+          "url": "https://artifacts.sourcey.com/almanac/sha256-6fa5f9f45bde8b2272354d56a44ad8cfcd133047fc01b9dbc174b4d857d5c57e/almanac-sha256-6fa5f9f45bde8b2272354d56a44ad8cfcd133047fc01b9dbc174b4d857d5c57e.tar.gz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40noble/curves@2.4.0",
+      "group": "@noble",
+      "name": "curves",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "version": "2.4.0",
+      "purl": "pkg:npm/%40noble/curves@2.4.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3f8ffadb3ae07c7df70a7784dc39f85a1255036d98514d1e479d702886a7e0d551bf0b00d189cf4f0586a4d6e9b9a712ba399214bbf2ce9cae477d3e7dbab613"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz"
         }
       ]
     },
@@ -2295,25 +2320,25 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/provenry@0.4.0",
+      "bom-ref": "pkg:npm/provenry@0.5.0",
       "name": "provenry",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "version": "0.4.0",
-      "purl": "pkg:npm/provenry@0.4.0",
+      "version": "0.5.0",
+      "purl": "pkg:npm/provenry@0.5.0",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d7ca22f255052fcb60ae98c19d29b5f8f4b8218c86fc27062be4d48541bd9a0776919ed9909886c068c0e5e641c655ac66e69c091669e30db6dd8fae8b0f360c"
+          "content": "1b5b713846736a3719d789ab418a9959f33b3c688c9f9b61d931ed73933307c67b69dc6c81d974554e4de7721324ad364e1cd43bf709dbdc0b6dedfbc0ba429c"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/provenry/-/provenry-0.4.0.tgz"
+          "url": "https://registry.npmjs.org/provenry/-/provenry-0.5.0.tgz"
         }
       ]
     },
@@ -3021,7 +3046,7 @@
         "pkg:npm/%40actions/attest@3.2.0",
         "pkg:npm/%40actions/core@3.0.1",
         "pkg:npm/almanac@0.0.0",
-        "pkg:npm/provenry@0.4.0",
+        "pkg:npm/provenry@0.5.0",
         "pkg:npm/zod@4.6.7"
       ]
     },
@@ -3269,9 +3294,16 @@
     {
       "ref": "pkg:npm/almanac@0.0.0",
       "dependsOn": [
+        "pkg:npm/%40noble/curves@2.4.0",
         "pkg:npm/%40noble/hashes@2.4.0",
         "pkg:npm/tweetnacl@1.0.3",
         "pkg:npm/zod@4.6.7"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40noble/curves@2.4.0",
+      "dependsOn": [
+        "pkg:npm/%40noble/hashes@2.4.0"
       ]
     },
     {
@@ -3584,7 +3616,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/provenry@0.4.0",
+      "ref": "pkg:npm/provenry@0.5.0",
       "dependsOn": [
         "pkg:npm/%40sigstore/bundle@4.0.0",
         "pkg:npm/%40sigstore/core@3.2.1",
