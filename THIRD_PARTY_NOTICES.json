@@ -579,8 +579,8 @@
       "name": "almanac",
       "version": "0.0.0",
       "license": "MIT",
-      "resolved": "https://artifacts.sourcey.com/almanac/sha256-97735b04a2a0a2434594700f58c046fdd3eb5a4661031bd8e119423a45e6374f/almanac-sha256-97735b04a2a0a2434594700f58c046fdd3eb5a4661031bd8e119423a45e6374f.tar.gz",
-      "integrity": "sha512-SyQ7a/a01rHNM7HoorbyjpUGVKdusPThd5m2ud2xkVKei0f0V1Ec2h4u7xJyMtpxdr8pcv6Glk94tl+zqj6/Lw==",
+      "resolved": "https://artifacts.sourcey.com/almanac/sha256-0950f46b067113704d3efe7e85411668104d613b6d1833492cffa0a33e1b5109/almanac-sha256-0950f46b067113704d3efe7e85411668104d613b6d1833492cffa0a33e1b5109.tar.gz",
+      "integrity": "sha512-0mPhYopKek0WeqYmxaeLkOBz6sXnqcncvRjyg9T+2MWxylJr01LU98nKlwQ/+vhxoi4zsW9elx6OIKu6xztxYw==",
       "lock_path": "node_modules/almanac",
       "license_files": [
         {
@@ -1477,10 +1477,10 @@
     },
     {
       "name": "provenry",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "license": "MIT",
-      "resolved": "https://registry.npmjs.org/provenry/-/provenry-0.3.0.tgz",
-      "integrity": "sha512-GAEvkIlMo3bOv6g/rhPCT5qlOPoyRC93oeKc1sQOTg5Gi4F01sWlls1z5d8AeIZe70iwgkdSntwDWYhocSNgpA==",
+      "resolved": "https://registry.npmjs.org/provenry/-/provenry-0.4.0.tgz",
+      "integrity": "sha512-18oi8lUFL8tgrpjBnSm1+PS4IYyG/CcGK+TUhUG9mgd2kZ7ZkJiGwGjA5eZBxlWsZuacCRZp4w223Y+uiw82DA==",
       "lock_path": "node_modules/provenry",
       "license_files": [
         {

@@ -49828,8 +49828,8 @@ var require_ipv4 = __commonJS({
        * @param {string} hex - a hex string to convert
        * @returns {Address4}
        */
-      static fromHex(hex3) {
-        const stripped = hex3.replace(/:/g, "");
+      static fromHex(hex4) {
+        const stripped = hex4.replace(/:/g, "");
         if (!/^[0-9a-fA-F]{8}$/.test(stripped)) {
           throw new address_error_1.AddressError("IPv4 hex must be exactly 8 hex digits");
         }
@@ -50592,10 +50592,10 @@ var require_ipv6 = __commonJS({
         if (bigInt < BigInt(0) || bigInt > (BigInt(1) << BigInt(constants6.BITS)) - BigInt(1)) {
           throw new address_error_1.AddressError("IPv6 BigInt must be in the range 0 to 2**128 - 1");
         }
-        const hex3 = bigInt.toString(16).padStart(32, "0");
+        const hex4 = bigInt.toString(16).padStart(32, "0");
         const groups = [];
         for (let i = 0; i < constants6.GROUPS; i++) {
-          groups.push(hex3.slice(i * 4, (i + 1) * 4));
+          groups.push(hex4.slice(i * 4, (i + 1) * 4));
         }
         return new _Address6(groups.join(":"));
       }
@@ -50762,10 +50762,10 @@ var require_ipv6 = __commonJS({
         }
         const reversed = nibbles.split(".").reverse();
         const subnetMask = reversed.length * 4;
-        const hex3 = reversed.join("").padEnd(32, "0");
+        const hex4 = reversed.join("").padEnd(32, "0");
         const groups = [];
         for (let i = 0; i < constants6.GROUPS; i++) {
-          groups.push(hex3.slice(i * 4, (i + 1) * 4));
+          groups.push(hex4.slice(i * 4, (i + 1) * 4));
         }
         return new _Address6(`${groups.join(":")}/${subnetMask}`);
       }
@@ -51176,16 +51176,16 @@ var require_ipv6 = __commonJS({
        */
       to4() {
         const binary = this.binaryZeroPad().split("");
-        const hex3 = BigInt(`0b${binary.slice(96, 128).join("")}`).toString(16).padStart(8, "0");
+        const hex4 = BigInt(`0b${binary.slice(96, 128).join("")}`).toString(16).padStart(8, "0");
         if (this.subnetMask >= 96) {
           const v4Mask = this.subnetMask - 96;
           const groups = [];
           for (let i = 0; i < 8; i += 2) {
-            groups.push(parseInt(hex3.slice(i, i + 2), 16));
+            groups.push(parseInt(hex4.slice(i, i + 2), 16));
           }
           return new ipv4_1.Address4(`${groups.join(".")}/${v4Mask}`);
         }
-        return ipv4_1.Address4.fromHex(hex3);
+        return ipv4_1.Address4.fromHex(hex4);
       }
       /**
        * Return the v4-in-v6 form of the address
@@ -51298,10 +51298,10 @@ var require_ipv6 = __commonJS({
             "0".repeat(128 - 72 - (32 - beforeU))
           ].join("");
         }
-        const hex3 = BigInt(`0b${bits}`).toString(16).padStart(32, "0");
+        const hex4 = BigInt(`0b${bits}`).toString(16).padStart(32, "0");
         const groups = [];
         for (let i = 0; i < 8; i++) {
-          groups.push(hex3.slice(i * 4, (i + 1) * 4));
+          groups.push(hex4.slice(i * 4, (i + 1) * 4));
         }
         return new _Address6(groups.join(":"));
       }
@@ -64141,8 +64141,8 @@ function base64urlToUint8Array(base64url3) {
 function uint8ArrayToBase64url(bytes) {
   return uint8ArrayToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
-function hexToUint8Array(hex3) {
-  const cleanHex = hex3.replace(/^0x/, "");
+function hexToUint8Array(hex4) {
+  const cleanHex = hex4.replace(/^0x/, "");
   if (cleanHex.length % 2 !== 0) {
     throw new Error("Invalid hex string length");
   }
@@ -82579,6 +82579,7 @@ var body = external_exports.object({
   content_digest: digestSchema,
   content_bytes: external_exports.number().int().nonnegative()
 }).strict();
+var SIGNATURE_ALGORITHMS = ["aws4-hmac-sha256"];
 var credential = external_exports.union([
   external_exports.object({
     handle_digest: digestSchema,
@@ -82594,6 +82595,12 @@ var credential = external_exports.union([
     handle_digest: digestSchema,
     scheme: external_exports.literal("query"),
     parameter: formField
+  }).strict(),
+  external_exports.object({
+    handle_digest: digestSchema,
+    scheme: external_exports.literal("signature"),
+    algorithm: external_exports.enum(SIGNATURE_ALGORITHMS),
+    header_name: headerName
   }).strict()
 ]);
 var request2 = external_exports.object({
@@ -86133,7 +86140,133 @@ for (const [network, prefix] of [
   blockedIpv6.addSubnet(network, prefix, "ipv6");
 }
 
+// node_modules/almanac/dist/modules/exchange/src/signature.js
+import { createHash as createHash2, createHmac } from "node:crypto";
+var awsKeySchema = external_exports.object({
+  access_key_id: external_exports.string().regex(/^[A-Z0-9]{16,128}$/u),
+  secret_access_key: external_exports.string().min(16).max(128),
+  session_token: external_exports.string().min(16).max(2048).optional()
+}).strict();
+function awsKey(secret) {
+  try {
+    const parsed = awsKeySchema.safeParse(JSON.parse(secret));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+function awsKeySecrets(key) {
+  return [key.secret_access_key, ...key.session_token ? [key.session_token] : []];
+}
+var REGIONAL_ENDPOINT = /^([a-z0-9][a-z0-9-]{0,62})\.([a-z]{2}(?:-[a-z0-9]+)+-[0-9])\.amazonaws\.com$/u;
+function awsEndpoint(host) {
+  const match = REGIONAL_ENDPOINT.exec(host);
+  return match ? { service: match[1], region: match[2] } : null;
+}
+function aws4HmacSha256(input2) {
+  const endpoint2 = awsEndpoint(input2.url.host);
+  if (!endpoint2)
+    throw new Error("An AWS key signs only for a regional AWS endpoint.");
+  const payloadHash = hex3(createHash2("sha256").update(input2.body ?? new Uint8Array()).digest());
+  const amzDate = `${input2.at.slice(0, 19).replaceAll(/[-:]/gu, "")}Z`;
+  if (!/^[0-9]{8}T[0-9]{6}Z$/u.test(amzDate))
+    throw new Error("A signing time is an ISO instant.");
+  const added = {
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+    ...input2.key.session_token ? { "x-amz-security-token": input2.key.session_token } : {}
+  };
+  const signed = { ...input2.headers, ...added, host: input2.url.host };
+  return {
+    ...added,
+    authorization: aws4Authorization({
+      method: input2.method,
+      canonicalUri: canonicalPath(input2.url.pathname, endpoint2.service === "s3"),
+      canonicalQuery: canonicalQuery(input2.url.search),
+      headers: signed,
+      payloadHash,
+      accessKeyId: input2.key.access_key_id,
+      secretAccessKey: input2.key.secret_access_key,
+      amzDate,
+      region: endpoint2.region,
+      service: endpoint2.service
+    })
+  };
+}
+function aws4Authorization(input2) {
+  const names = Object.keys(input2.headers).map((name) => name.toLowerCase()).sort();
+  const value = (name) => (Object.entries(input2.headers).find(([key]) => key.toLowerCase() === name)?.[1] ?? "").trim().replaceAll(/ +/gu, " ");
+  const signedHeaders = names.join(";");
+  const canonicalRequest = [
+    input2.method,
+    input2.canonicalUri,
+    input2.canonicalQuery,
+    ...names.map((name) => `${name}:${value(name)}`),
+    "",
+    signedHeaders,
+    input2.payloadHash
+  ].join("\n");
+  const date5 = input2.amzDate.slice(0, 8);
+  const scope2 = `${date5}/${input2.region}/${input2.service}/aws4_request`;
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    input2.amzDate,
+    scope2,
+    hex3(createHash2("sha256").update(canonicalRequest).digest())
+  ].join("\n");
+  const signingKey = [date5, input2.region, input2.service, "aws4_request"].reduce((key, part) => hmac(key, part), Buffer.from(`AWS4${input2.secretAccessKey}`, "utf8"));
+  const signature = hex3(hmac(signingKey, stringToSign));
+  return `AWS4-HMAC-SHA256 Credential=${input2.accessKeyId}/${scope2}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+}
+function canonicalPath(path, s3) {
+  const segments = path.split("/");
+  for (const segment of segments) {
+    if (uriEncode(decoded(segment)) !== segment) {
+      throw new Error("A signed request's path is percent-encoded as AWS canonicalizes it.");
+    }
+  }
+  return s3 ? path : segments.map(uriEncode).join("/");
+}
+function canonicalQuery(search) {
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  if (query === "")
+    return "";
+  if (query.includes("+")) {
+    throw new Error("A signed request's query encodes a plus sign or space by percent-encoding.");
+  }
+  return query.split("&").map((pair) => {
+    const at = pair.indexOf("=");
+    const name = at === -1 ? pair : pair.slice(0, at);
+    const value = at === -1 ? "" : pair.slice(at + 1);
+    return [uriEncode(decoded(name)), uriEncode(decoded(value))];
+  }).sort(([leftName, leftValue], [rightName, rightValue]) => leftName === rightName ? order(leftValue, rightValue) : order(leftName, rightName)).map(([name, value]) => `${name}=${value}`).join("&");
+}
+function uriEncode(value) {
+  return encodeURIComponent(value).replaceAll(/[!'()*]/gu, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+function decoded(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new Error("A signed request's URL is percent-encoded as AWS canonicalizes it.");
+  }
+}
+function order(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+function hmac(key, data) {
+  return createHmac("sha256", key).update(data, "utf8").digest();
+}
+function hex3(bytes) {
+  return Buffer.from(bytes).toString("hex");
+}
+
 // node_modules/almanac/dist/modules/exchange/src/http.js
+var SIGNATURE_HEADERS = [
+  "x-amz-content-sha256",
+  "x-amz-date",
+  "x-amz-security-token"
+];
 var EXCHANGE_FORBIDDEN_HEADERS = /* @__PURE__ */ new Set([
   "accept-encoding",
   "authorization",
@@ -86173,6 +86306,12 @@ async function performHttpExchange(input2) {
   for (const { header } of placed)
     if (header)
       forbidden.add(header[0]);
+  const signers = placed.flatMap(({ signer: signer2 }) => signer2 ? [signer2] : []);
+  if (signers.length > 1)
+    throw new Error("An exchange is signed by one key.");
+  if (signers.length > 0)
+    for (const name of SIGNATURE_HEADERS)
+      forbidden.add(name);
   const headers = boundedRequestHeaders(request3.headers ?? {}, forbidden);
   const body2 = request3.body ? withFormCredentials(request3.body, placed) : null;
   if (!body2 && placed.some(({ field }) => field)) {
@@ -86183,6 +86322,18 @@ async function performHttpExchange(input2) {
   for (const { header } of placed)
     if (header)
       headers[header[0]] = header[1];
+  const startedAt = input2.now();
+  const [signer] = signers;
+  if (signer) {
+    Object.assign(headers, aws4HmacSha256({
+      method: request3.method,
+      url: new URL(urls.sent),
+      headers,
+      body: body2?.bytes ?? null,
+      key: signer,
+      at: startedAt
+    }));
+  }
   const recorded = recordedNames(input2.recordedResponseHeaders);
   const held = [
     ...credentials.flatMap(({ secret, scheme }) => echoValues(secret, scheme)),
@@ -86199,7 +86350,6 @@ async function performHttpExchange(input2) {
       content_bytes: body2.bytes.byteLength
     } : null
   };
-  const startedAt = input2.now();
   sealExchangeRecord({
     started_at: startedAt,
     finished_at: startedAt,
@@ -86266,6 +86416,21 @@ function placement(credential2) {
     return {
       use: { handle_digest, scheme: "form", field: credential2.field },
       field: [credential2.field, secret]
+    };
+  }
+  if (credential2.scheme === "signature") {
+    const key = awsKey(secret);
+    if (credential2.algorithm !== "aws4-hmac-sha256" || !key) {
+      throw new Error("A signing credential holds an AWS key, as JSON.");
+    }
+    return {
+      use: {
+        handle_digest,
+        scheme: "signature",
+        algorithm: credential2.algorithm,
+        header_name: "authorization"
+      },
+      signer: key
     };
   }
   if (credential2.scheme === "query") {
@@ -86354,6 +86519,10 @@ function compareText(left, right) {
 }
 var MINIMUM_SECRET_LENGTH = 8;
 function echoValues(secret, scheme) {
+  if (scheme === "signature") {
+    const key = awsKey(secret);
+    return key ? awsKeySecrets(key) : [secret];
+  }
   if (scheme !== "basic")
     return [secret];
   const half = secret.slice(secret.indexOf(":") + 1);
@@ -86386,14 +86555,14 @@ function readings(value) {
   for (let depth = 0; depth < DECODING_DEPTH && views.size < MAXIMUM_VIEWS; depth += 1) {
     const next = [];
     for (const view of layer) {
-      for (const decoded of [
+      for (const decoded2 of [
         decodedHeaderValue(view),
         decodeFormComponent(view),
         jsonUnescaped(view)
       ]) {
-        if (!views.has(decoded) && views.size < MAXIMUM_VIEWS) {
-          views.add(decoded);
-          next.push(decoded);
+        if (!views.has(decoded2) && views.size < MAXIMUM_VIEWS) {
+          views.add(decoded2);
+          next.push(decoded2);
         }
       }
     }
@@ -87382,7 +87551,12 @@ var placementSchema2 = external_exports.union([
     header_name: external_exports.string().regex(HEADER_NAME_PATTERN).refine((name) => name !== "authorization", "A header credential is not authorization.")
   }).strict(),
   external_exports.object({ scheme: external_exports.literal("form"), field: external_exports.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u) }).strict(),
-  external_exports.object({ scheme: external_exports.literal("query"), parameter: external_exports.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u) }).strict()
+  external_exports.object({ scheme: external_exports.literal("query"), parameter: external_exports.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u) }).strict(),
+  external_exports.object({
+    scheme: external_exports.literal("signature"),
+    algorithm: external_exports.enum(SIGNATURE_ALGORITHMS),
+    header_name: external_exports.literal("authorization")
+  }).strict()
 ]);
 var sourceSchema = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("entered"), entered_by: line(128).regex(ACTOR_IDENTIFIER_PATTERN) }).strict(),
@@ -87427,8 +87601,19 @@ var credentialGrantSchema = external_exports.object({
       message: "Origins are sorted and unique."
     });
   }
-  const order = grant.methods.map((method) => EXCHANGE_METHODS.indexOf(method));
-  if (order.some((position, index) => index > 0 && position <= order[index - 1])) {
+  if (grant.placement.scheme === "signature") {
+    for (const [index, origin] of grant.origins.entries()) {
+      if (!URL.canParse(origin) || !awsEndpoint(new URL(origin).host)) {
+        context3.addIssue({
+          code: "custom",
+          path: ["origins", index],
+          message: "An AWS key signs only for regional AWS endpoints."
+        });
+      }
+    }
+  }
+  const order2 = grant.methods.map((method) => EXCHANGE_METHODS.indexOf(method));
+  if (order2.some((position, index) => index > 0 && position <= order2[index - 1])) {
     context3.addIssue({
       code: "custom",
       path: ["methods"],
@@ -87699,13 +87884,22 @@ function credentialGrantScope(input2) {
     throw new Error("A grant names each method once.");
   return external_exports.object(scope).strict().parse({
     subject: input2.subject,
-    placement: input2.placement.scheme === "form" ? { scheme: "form", field: input2.placement.field } : input2.placement.scheme === "query" ? { scheme: "query", parameter: input2.placement.parameter } : {
-      scheme: input2.placement.scheme,
-      header_name: input2.placement.headerName.toLowerCase()
-    },
+    placement: grantPlacement(input2.placement),
     origins: [...new Set(input2.origins.map(canonicalOrigin))].sort(),
     methods: EXCHANGE_METHODS.filter((method) => methods.has(method))
   });
+}
+function grantPlacement(placement2) {
+  switch (placement2.scheme) {
+    case "form":
+      return { scheme: "form", field: placement2.field };
+    case "query":
+      return { scheme: "query", parameter: placement2.parameter };
+    case "signature":
+      return { scheme: "signature", algorithm: placement2.algorithm, header_name: "authorization" };
+    default:
+      return { scheme: placement2.scheme, header_name: placement2.headerName.toLowerCase() };
+  }
 }
 function grantOf(input2) {
   return credentialGrantSchema.parse({
@@ -87748,6 +87942,14 @@ function exchangeCredential(grant, secret) {
   if (placement2.scheme === "query") {
     return { handleId: grant.handle_id, scheme: "query", parameter: placement2.parameter, secret };
   }
+  if (placement2.scheme === "signature") {
+    return {
+      handleId: grant.handle_id,
+      scheme: "signature",
+      algorithm: placement2.algorithm,
+      secret
+    };
+  }
   return "field" in placement2 ? { handleId: grant.handle_id, scheme: "form", field: placement2.field, secret } : {
     handleId: grant.handle_id,
     scheme: placement2.scheme,
@@ -87765,6 +87967,9 @@ function keepRules(rules) {
     throw new Error(`One response issues at most ${MAXIMUM_EXCHANGE_HANDLES} kept credentials.`);
   }
   for (const rule of rules) {
+    if (rule.placement.scheme === "signature") {
+      throw new Error("A response issues secrets that travel, never a key that signs.");
+    }
     pointerSchema2.parse(rule.pointer);
     if (rule.expiresInPointer !== void 0)
       pointerSchema2.parse(rule.expiresInPointer);

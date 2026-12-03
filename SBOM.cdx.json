@@ -962,13 +962,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4b243b6bf6b4d6b1cd33b1e8a2b6f28e950654a76eb0f4e17799b6b9ddb191529e8b47f457511cda1e2eef127232da7176bf2972fe86964f78b65fb3aa3ebf2f"
+          "content": "d263e1628a4a7a4d167aa626c5a78b90e073eac5e7a9c9dcbd18f283d4fed8c5b1ca526bd352d4f7c9ca97043ffaf871a22e33b16f5e971e8e20abbac73b7163"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://artifacts.sourcey.com/almanac/sha256-97735b04a2a0a2434594700f58c046fdd3eb5a4661031bd8e119423a45e6374f/almanac-sha256-97735b04a2a0a2434594700f58c046fdd3eb5a4661031bd8e119423a45e6374f.tar.gz"
+          "url": "https://artifacts.sourcey.com/almanac/sha256-0950f46b067113704d3efe7e85411668104d613b6d1833492cffa0a33e1b5109/almanac-sha256-0950f46b067113704d3efe7e85411668104d613b6d1833492cffa0a33e1b5109.tar.gz"
         }
       ]
     },
@@ -2295,25 +2295,25 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/provenry@0.3.0",
+      "bom-ref": "pkg:npm/provenry@0.4.0",
       "name": "provenry",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "version": "0.3.0",
-      "purl": "pkg:npm/provenry@0.3.0",
+      "version": "0.4.0",
+      "purl": "pkg:npm/provenry@0.4.0",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "18012f90894ca376cebfa83fae13c24f9aa538fa32442f77a1e29cd6c40e4e0e468b8174d6c5a596cd73e5df0078865eef48b08247529edc03598868712360a4"
+          "content": "d7ca22f255052fcb60ae98c19d29b5f8f4b8218c86fc27062be4d48541bd9a0776919ed9909886c068c0e5e641c655ac66e69c091669e30db6dd8fae8b0f360c"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/provenry/-/provenry-0.3.0.tgz"
+          "url": "https://registry.npmjs.org/provenry/-/provenry-0.4.0.tgz"
         }
       ]
     },
@@ -3021,7 +3021,7 @@
         "pkg:npm/%40actions/attest@3.2.0",
         "pkg:npm/%40actions/core@3.0.1",
         "pkg:npm/almanac@0.0.0",
-        "pkg:npm/provenry@0.3.0",
+        "pkg:npm/provenry@0.4.0",
         "pkg:npm/zod@4.6.7"
       ]
     },
@@ -3584,7 +3584,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/provenry@0.3.0",
+      "ref": "pkg:npm/provenry@0.4.0",
       "dependsOn": [
         "pkg:npm/%40sigstore/bundle@4.0.0",
         "pkg:npm/%40sigstore/core@3.2.1",
