@@ -91057,9 +91057,10 @@ function createCredentialCustody(input2) {
         failures.push(`${rule.pointer} is not a credential custody can carry.`);
         continue;
       }
-      const values = echoValues(secret, rule.placement.scheme);
-      const echoes = (held2) => values.some((value) => held2.includes(value));
-      if (echoes(holding.scrubbed) || holding.attached.some(({ grant: held2, values: sent }) => echoes(sent) && !within(grant, held2))) {
+      if (carriesSecret([...holding.scrubbed, ...holding.attached.flatMap(({ values }) => values)])(secret)) {
+        const held2 = holding.attached.find(({ values }) => values.includes(secret));
+        if (held2 && within(grant, held2.grant))
+          continue;
         failures.push(`${rule.pointer} is a credential custody already holds, issued past its grant.`);
         continue;
       }
@@ -91688,7 +91689,8 @@ var CredentialCustodyAbsentError = class extends Error {
   }
 };
 async function journaledExchange(input2) {
-  const { custody, exchange } = input2;
+  const exchange = structuredClone(input2.exchange);
+  const { custody } = input2;
   const credentialed = exchange.handles.length > 0 || (exchange.keep ?? []).length > 0 || (exchange.scrub ?? []).length > 0;
   if (credentialed && !custody)
     throw new CredentialCustodyAbsentError(input2.key);

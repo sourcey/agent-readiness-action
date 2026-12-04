@@ -962,13 +962,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1e465c6f58d4560b42feb9ffe620d4f968dda4803b375d7542c6f4192abba4db988cb57201bcf6467cdc1588b6a24f42a1aa42b04dd15b81b8ba64a92d956baa"
+          "content": "5bcf119fc0a5abf062a2b91b9731ad936fd37be1aea985515eada0f8bd1ae0a302fdbdc4c1bee5e6b8dde285dce15d3dd8e69445660f6f2d99d6124617f9c29a"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://artifacts.sourcey.com/almanac/sha256-f65209b3800db3e813fd05f9127901f74165d361d4a500d299d4cb59c63b9c4f/almanac-sha256-f65209b3800db3e813fd05f9127901f74165d361d4a500d299d4cb59c63b9c4f.tar.gz"
+          "url": "https://artifacts.sourcey.com/almanac/sha256-5a55a0869e98391c04576b1b3aabdcb9945c3f03352e75b57683d26274fb8c44/almanac-sha256-5a55a0869e98391c04576b1b3aabdcb9945c3f03352e75b57683d26274fb8c44.tar.gz"
         }
       ]
     },
