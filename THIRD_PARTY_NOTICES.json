@@ -579,8 +579,8 @@
       "name": "almanac",
       "version": "0.0.0",
       "license": "MIT",
-      "resolved": "https://artifacts.sourcey.com/almanac/sha256-0a9beaab6af6138b36143e7bf120dc4789103b9a83e6b2387c2e59f9f9ddde31/almanac-sha256-0a9beaab6af6138b36143e7bf120dc4789103b9a83e6b2387c2e59f9f9ddde31.tar.gz",
-      "integrity": "sha512-eYZlLWv7YpahZCY7nVvdRzNvtV0lvv9/EnSqG3ZUqghXLJ3orLAll2hR/vdLcCCyKbmIGPs4oMttsgntP3lrbw==",
+      "resolved": "https://artifacts.sourcey.com/almanac/sha256-c7e8eefdf46c5137d45d4fa1d90fd9aeba23d1b02030f2079dbbef17b6984e8c/almanac-sha256-c7e8eefdf46c5137d45d4fa1d90fd9aeba23d1b02030f2079dbbef17b6984e8c.tar.gz",
+      "integrity": "sha512-VwmVh+EVzq6NV/P/Un6OQUPxtABlDHM44cbT/PfVcI63vyooW7PkdC13/n7ulHSeqeQb/EYiLi6D2obJY1Yurg==",
       "lock_path": "node_modules/almanac",
       "license_files": [
         {
