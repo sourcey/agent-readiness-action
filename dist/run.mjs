@@ -87060,7 +87060,7 @@ function grantPlacement(placement2) {
 function grantOf(input2) {
   return credentialGrantSchema.parse({
     grant_contract: CREDENTIAL_GRANT_CONTRACT,
-    handle_id: `cred_${randomBytes2(16).toString("hex")}`,
+    handle_id: input2.handleId ?? `cred_${randomBytes2(16).toString("hex")}`,
     ...credentialGrantScope(input2),
     source: input2.source,
     issued_at: input2.issuedAt,
@@ -91138,6 +91138,15 @@ function createCredentialCustody(input2) {
       } else {
         assertExchangeCredential(exchangeCredential(grant, entry.secret));
       }
+      if (entry.handleId !== void 0) {
+        const kept = await store.read(entry.handleId);
+        if (kept) {
+          if (kept.retiredAt === null && sameEntry(kept.grant, grant) && sameSecret(keys.unseal(kept.grant, kept.secret), entry.secret)) {
+            return kept.grant;
+          }
+          throw new Error(`Credential ${entry.handleId} is held already, as another credential.`);
+        }
+      }
       await store.insert([{ grant, secret: keys.seal(grant, entry.secret) }]);
       return grant;
     },
@@ -91318,6 +91327,16 @@ function withholding(asked) {
     throw new Error("Shape literals are kept only from a shaped success.");
   }
   return { pointers, literals };
+}
+function sameEntry(kept, entered) {
+  const { issued_at: _kept, ...keptScope } = kept;
+  const { issued_at: _entered, ...enteredScope } = entered;
+  return canonicalJson(keptScope) === canonicalJson(enteredScope);
+}
+function sameSecret(kept, entered) {
+  const left = Buffer.from(kept);
+  const right = Buffer.from(entered);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 // node_modules/almanac/dist/modules/custody/src/memory.js
