@@ -92017,6 +92017,11 @@ async function readBoundedResponseText(response2, maximumBytes) {
   return new TextDecoder("utf-8", { fatal: true }).decode(await readBoundedResponseBytes(response2, maximumBytes));
 }
 
+// node_modules/almanac/dist/modules/http/src/fetch.js
+function plainFetch(given) {
+  return given ? (input2, init) => given(input2, init) : (input2, init) => fetch(input2, init);
+}
+
 // node_modules/almanac/dist/modules/http/src/origin.js
 function assertApiOrigin(origin, label, options = {}) {
   if (origin.pathname !== "/" || origin.username || origin.password || origin.search || origin.hash || !(origin.protocol === "https:" || options.loopback === true && isLoopbackHttp(origin))) {
@@ -92075,7 +92080,7 @@ var GitHubApiClient = class {
     this.apiOrigin = origin.toString().replace(/\/+$/u, "");
     this.#token = typeof token === "string" ? async () => token.trim() : token;
     this.#userAgent = configuration.userAgent;
-    this.#fetch = configuration.fetch ?? fetch;
+    this.#fetch = plainFetch(configuration.fetch);
     this.#timeoutMs = timeoutMs;
   }
   async request(path, schema, init) {
