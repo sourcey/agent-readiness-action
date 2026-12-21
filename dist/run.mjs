@@ -85863,6 +85863,7 @@ import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { MIMEType } from "node:util";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 var REDIRECT_STATUSES = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
 var PublicHttpsError = class extends Error {
@@ -86001,7 +86002,13 @@ function publicHttpsFailure(error63) {
   return new PublicHttpsError(reason, { cause: error63 });
 }
 function mediaType(contentType) {
-  return contentType?.split(";")[0]?.trim().toLowerCase() || "application/octet-stream";
+  if (contentType) {
+    try {
+      return new MIMEType(contentType).essence;
+    } catch {
+    }
+  }
+  return "application/octet-stream";
 }
 function isPublicAddress(address) {
   const version3 = isIP(address);
@@ -86088,10 +86095,12 @@ async function decodeBoundedBody(input2) {
 function pinnedLookup(address) {
   const pinned = { address: address.address, family: address.family };
   return (_hostname, options, callback) => {
-    if (options.all)
-      callback(null, [pinned]);
-    else
-      callback(null, pinned.address, pinned.family);
+    queueMicrotask(() => {
+      if (options.all)
+        callback(null, [pinned]);
+      else
+        callback(null, pinned.address, pinned.family);
+    });
   };
 }
 function responseHeaders(input2) {
