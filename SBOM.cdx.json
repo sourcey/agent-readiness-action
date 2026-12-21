@@ -24,7 +24,7 @@
         {
           "type": "application",
           "name": "npm",
-          "version": "12.2.0"
+          "version": "12.2.3"
         },
         {
           "type": "application",
@@ -40,7 +40,7 @@
       },
       {
         "name": "sourcey:toolchain-sha256",
-        "value": "sha256:d76460572878b84bf4b0995c5db1d0aab911ebe94f67368be602a62624b43b28"
+        "value": "sha256:1591a15519d7c78d7e6442d64fe51df09954f26cc9a0f5cd8eecf844fcf544d5"
       },
       {
         "name": "sourcey:license-policy-sha256",
@@ -1288,25 +1288,25 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/cross-spawn@7.0.6",
+      "bom-ref": "pkg:npm/cross-spawn@7.1.2",
       "name": "cross-spawn",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "version": "7.0.6",
-      "purl": "pkg:npm/cross-spawn@7.0.6",
+      "version": "7.1.2",
+      "purl": "pkg:npm/cross-spawn@7.1.2",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "b95d903963f69d6ceccb668ca7c69189b862f5d9731791e0879487681f4e893184c834e2249cb1d2ecb9d505ddc966ed00736e6b85c9cd429c6b73b3294777bc"
+          "content": "f013cadabfac2960bcb038a74702f0ac532ada55d3041c33618101f4b882ce77ccbab3a2e053af41f96add738b186f873dd3125697be93fb3debe02d0c43a03e"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz"
+          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz"
         }
       ]
     },
@@ -3372,7 +3372,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/cross-spawn@7.0.6",
+      "ref": "pkg:npm/cross-spawn@7.1.2",
       "dependsOn": [
         "pkg:npm/path-key@3.1.1",
         "pkg:npm/shebang-command@2.0.0",
@@ -3410,7 +3410,7 @@
     {
       "ref": "pkg:npm/foreground-child@3.3.1",
       "dependsOn": [
-        "pkg:npm/cross-spawn@7.0.6",
+        "pkg:npm/cross-spawn@7.1.2",
         "pkg:npm/signal-exit@4.1.0"
       ]
     },
