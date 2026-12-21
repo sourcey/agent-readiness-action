@@ -579,8 +579,8 @@
       "name": "almanac",
       "version": "0.0.0",
       "license": "MIT",
-      "resolved": "https://artifacts.sourcey.com/almanac/sha256-55be6c278cbc62d9e675ab479a4a502fac580c2890c0c264468bd77a55ec8516/almanac-sha256-55be6c278cbc62d9e675ab479a4a502fac580c2890c0c264468bd77a55ec8516.tar.gz",
-      "integrity": "sha512-Uf2E8/no+DrjqCsJESI35ayWKIEltOPRGn2zs8x2cLf1MG2rekXXB8cG+4zYucBdGHpA6oph1ZWo+Pi3o3tuAg==",
+      "resolved": "https://artifacts.sourcey.com/almanac/sha256-0274a5cdfb9039031e6b0224b480697476ca5b04e3e932db78ffba3cb42afbdc/almanac-sha256-0274a5cdfb9039031e6b0224b480697476ca5b04e3e932db78ffba3cb42afbdc.tar.gz",
+      "integrity": "sha512-KJH+9sTB6/m064K77qyLHSMY6htva5B0XfhsNrR0XweXbb/xi1Wxs/ue2UN243/2+N2HLgah7gT5LttfwMypsw==",
       "lock_path": "node_modules/almanac",
       "license_files": [
         {
@@ -787,10 +787,10 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
+      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
       "lock_path": "node_modules/cross-spawn",
       "license_files": [
         {

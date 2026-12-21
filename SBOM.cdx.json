@@ -24,7 +24,7 @@
         {
           "type": "application",
           "name": "npm",
-          "version": "12.2.0"
+          "version": "12.2.3"
         },
         {
           "type": "application",
@@ -40,7 +40,7 @@
       },
       {
         "name": "sourcey:toolchain-sha256",
-        "value": "sha256:d76460572878b84bf4b0995c5db1d0aab911ebe94f67368be602a62624b43b28"
+        "value": "sha256:1591a15519d7c78d7e6442d64fe51df09954f26cc9a0f5cd8eecf844fcf544d5"
       },
       {
         "name": "sourcey:license-policy-sha256",
@@ -962,13 +962,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "51fd84f3f9e8f83ae3a82b09112237e5ac96288125b4e3d11a7db3b3cc7670b7f5306dab7a45d707c706fb8cd8b9c05d187a40ea8a61d595a8f8f8b7a37b6e02"
+          "content": "2891fef6c4c1ebf9b4eb82bbeeac8b1d2318ea1b6f6b90745df86c36b4745f07976dbff18b55b1b3fb9ed94376e37ff6f8dd872e06a1ee04f92edb5fc0cca9b3"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://artifacts.sourcey.com/almanac/sha256-55be6c278cbc62d9e675ab479a4a502fac580c2890c0c264468bd77a55ec8516/almanac-sha256-55be6c278cbc62d9e675ab479a4a502fac580c2890c0c264468bd77a55ec8516.tar.gz"
+          "url": "https://artifacts.sourcey.com/almanac/sha256-0274a5cdfb9039031e6b0224b480697476ca5b04e3e932db78ffba3cb42afbdc/almanac-sha256-0274a5cdfb9039031e6b0224b480697476ca5b04e3e932db78ffba3cb42afbdc.tar.gz"
         }
       ]
     },
@@ -1288,25 +1288,25 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/cross-spawn@7.0.6",
+      "bom-ref": "pkg:npm/cross-spawn@7.1.2",
       "name": "cross-spawn",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "version": "7.0.6",
-      "purl": "pkg:npm/cross-spawn@7.0.6",
+      "version": "7.1.2",
+      "purl": "pkg:npm/cross-spawn@7.1.2",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "b95d903963f69d6ceccb668ca7c69189b862f5d9731791e0879487681f4e893184c834e2249cb1d2ecb9d505ddc966ed00736e6b85c9cd429c6b73b3294777bc"
+          "content": "f013cadabfac2960bcb038a74702f0ac532ada55d3041c33618101f4b882ce77ccbab3a2e053af41f96add738b186f873dd3125697be93fb3debe02d0c43a03e"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz"
+          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz"
         }
       ]
     },
@@ -3372,7 +3372,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/cross-spawn@7.0.6",
+      "ref": "pkg:npm/cross-spawn@7.1.2",
       "dependsOn": [
         "pkg:npm/path-key@3.1.1",
         "pkg:npm/shebang-command@2.0.0",
@@ -3410,7 +3410,7 @@
     {
       "ref": "pkg:npm/foreground-child@3.3.1",
       "dependsOn": [
-        "pkg:npm/cross-spawn@7.0.6",
+        "pkg:npm/cross-spawn@7.1.2",
         "pkg:npm/signal-exit@4.1.0"
       ]
     },
